@@ -1,4 +1,14 @@
-# ESP32 RC Receiver
+```
+██████╗  ██╗  ██╗
+██╔══██╗ ╚██╗██╔╝
+██████╔╝  ╚███╔╝
+██╔══██╗  ██╔██╗
+██║  ██║ ██╔╝ ██╗
+╚═╝  ╚═╝ ╚═╝  ╚═╝
+   R E C E P T O R  ·  el lado que va en el coche
+```
+
+# 🚗 ESP32 RC Receiver · RECEPTOR (RX)
 
 El cerebro que va **dentro del coche**. Escucha por radio las órdenes que manda la
 emisora y las convierte en movimiento: gira el servo, mete gas al motor y enciende
@@ -9,8 +19,9 @@ Este repositorio es la otra mitad del proyecto
 que lee un mando de Xbox). Aquí vive un **ESP32-C3** que recibe por **ESP-NOW** un
 paquetito de 3 bytes y mueve el coche con él.
 
-> Este repo es el **receptor**. La emisora (el mando de Xbox por USB) está en su
-> propio repositorio. Los dos tienen que estar flasheados para que el coche ande.
+> Este repo es el **receptor**. La emisora (el mando de Xbox por USB) está en
+> **[ESP32Transmitter (TX)](https://github.com/Placix5/ESP32Transmitter)**. Los dos
+> tienen que estar flasheados para que el coche ande.
 
 ---
 
