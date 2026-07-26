@@ -1,0 +1,5 @@
+# Antes de compilar por primera vez, fija el chip:
+#   idf.py set-target esp32c3
+#
+# Eso genera el sdkconfig correcto. Este fichero solo guarda valores por defecto
+# comunes que se aplican al (re)generar la configuración.
