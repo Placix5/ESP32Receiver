@@ -68,11 +68,19 @@ static const char *TAG = "receptor";
 // =====================================================================
 //  ESTRUCTURA DE MENSAJE (idéntica al emisor)
 // =====================================================================
+// IDA (emisora -> coche). Devolvemos t_ms tal cual en la telemetría para medir el RTT.
 typedef struct __attribute__((packed)) MensajeRadio {
-  uint8_t modo_conduccion;
-  uint8_t pwm_motor;
-  uint8_t angulo_servo;
+  uint8_t  modo_conduccion;
+  uint8_t  pwm_motor;
+  uint8_t  angulo_servo;
+  uint32_t t_ms;            // marca de tiempo del emisor
 } MensajeRadio;
+
+// VUELTA (coche -> emisora). Telemetría a baja frecuencia. Idéntica a la del emisor.
+typedef struct __attribute__((packed)) Telemetria {
+  uint32_t t_ms_eco;        // eco del t_ms del último control recibido -> RTT
+  int8_t   rssi_coche;      // RSSI (dBm) que ve el coche
+} Telemetria;
 
 // =====================================================================
 //  VARIABLES GLOBALES
@@ -81,12 +89,18 @@ static led_strip_handle_t led_strip;
 
 // Estado compartido: lo ESCRIBE el callback de ESP-NOW (tarea WiFi) y lo LEE la
 // tarea de control. Se protege con un portMUX (igual que en el emisor).
-static MensajeRadio estadoRx = { 0, ESC_NEUTRO, SERVO_CENTRO };
+static MensajeRadio estadoRx = { 0, ESC_NEUTRO, SERVO_CENTRO, 0 };
 static portMUX_TYPE rxMux = portMUX_INITIALIZER_UNLOCKED;
 static volatile bool hayNuevas = false;
 // Marca de tiempo del último paquete (reloj del failsafe). uint32_t alineado => lectura
 // atómica en el C3, se puede leer fuera de la sección crítica.
 static volatile uint32_t ultimoPaquete = 0;
+
+// Telemetría de vuelta hacia la emisora
+static volatile uint32_t ultimo_t_ms = 0;    // t_ms del último control recibido (para el eco)
+static volatile int8_t   ultimo_rssi = 0;    // RSSI del último control recibido
+static uint8_t emisora_mac[6];               // MAC del emisor, aprendida del propio paquete
+static volatile bool emisora_conocida = false;
 
 // =====================================================================
 //  UTILIDADES
@@ -209,12 +223,23 @@ static uint8_t throttle_desde_pwm(uint8_t pwm) {
 //  CALLBACK ESP-NOW  (contexto tarea WiFi)  — mínimo y rápido
 // =====================================================================
 static void on_data_recv(const esp_now_recv_info_t *info, const uint8_t *data, int len) {
-    if (len == sizeof(MensajeRadio)) {
+    if (len == (int)sizeof(MensajeRadio)) {
+        MensajeRadio m;
+        memcpy(&m, data, sizeof(m));
+
         portENTER_CRITICAL(&rxMux);        // sección crítica: escritura atómica
-        memcpy(&estadoRx, data, sizeof(estadoRx));
+        estadoRx = m;
         hayNuevas = true;
         ultimoPaquete = millis();          // reloj del failsafe: llegada real
         portEXIT_CRITICAL(&rxMux);
+
+        ultimo_t_ms = m.t_ms;                                   // para el eco de latencia
+        if (info->rx_ctrl) ultimo_rssi = info->rx_ctrl->rssi;   // RSSI de este paquete
+
+        if (!emisora_conocida) {                                // aprende la MAC del emisor (una vez)
+            memcpy(emisora_mac, info->src_addr, 6);
+            emisora_conocida = true;
+        }
     }
 }
 
@@ -225,7 +250,7 @@ static void control_task(void *arg) {
     const TickType_t periodo = pdMS_TO_TICKS(1000 / CONTROL_HZ);
     TickType_t ultimaHora = xTaskGetTickCount();
 
-    MensajeRadio estado = { 0, ESC_NEUTRO, SERVO_CENTRO };
+    MensajeRadio estado = { 0, ESC_NEUTRO, SERVO_CENTRO, 0 };
     bool enFailsafe = false;
 
     // Estado de la máquina de LEDs
@@ -306,6 +331,28 @@ static void control_task(void *arg) {
                     led_strip_set_pixel(led_strip, i, con_brillo(colorR), con_brillo(colorG), con_brillo(colorB));
                 }
                 led_strip_refresh(led_strip);
+            }
+        }
+
+        // 5) TELEMETRÍA DE VUELTA (~5 Hz): eco del t_ms + RSSI, para que la emisora
+        //    calcule la latencia y muestre la señal. La MAC de la emisora la aprendimos
+        //    del propio paquete recibido; la añadimos como peer una sola vez.
+        static uint32_t tUltimaTelem = 0;
+        static bool peerListo = false;
+        if (emisora_conocida) {
+            if (!peerListo) {
+                esp_now_peer_info_t p = { 0 };
+                memcpy(p.peer_addr, emisora_mac, 6);
+                p.channel = 0;
+                p.encrypt = false;
+                if (esp_now_add_peer(&p) == ESP_OK || esp_now_is_peer_exist(emisora_mac)) {
+                    peerListo = true;
+                }
+            }
+            if (peerListo && (ahora - tUltimaTelem >= 200)) {
+                tUltimaTelem = ahora;
+                Telemetria t = { .t_ms_eco = ultimo_t_ms, .rssi_coche = ultimo_rssi };
+                esp_now_send(emisora_mac, (uint8_t *)&t, sizeof(t));
             }
         }
 
