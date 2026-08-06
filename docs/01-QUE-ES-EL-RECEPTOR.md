@@ -36,8 +36,14 @@ flowchart LR
     subgraph RECEPTOR["RECEPTOR · ESP32-C3 · obedece"]
         D[Recibe 3 números] --> E[Mueve servo y ESC] --> F[Enciende LEDs]
     end
-    C -->|ESP-NOW| D
+    C -->|"ESP-NOW · 50 Hz"| D
+    D -.->|"telemetría · 5 Hz"| C
 ```
+
+Ese reparto sigue igual con el canal de vuelta: el coche **informa**, pero no decide.
+Manda el eco de una marca de tiempo y el RSSI que está viendo, y es la emisora la
+que hace la cuenta de la latencia y lo pinta en su pantalla. Lo cuenta
+[Recepción ESP-NOW](03-RECEPCION-ESP-NOW.md).
 
 ¿Por qué partirlo así? Porque **cuanto menos tenga que pensar el coche, menos cosas
 pueden fallar dentro de él**. Si algún día quieres cambiar cómo se conduce (otra
@@ -60,7 +66,7 @@ lo que vas a encontrar en el resto de la documentación:
 
 | Pieza | Para qué | Dónde |
 |-------|----------|-------|
-| **ESP-NOW** | Recibir los 3 bytes de la emisora | [cap. 3](03-RECEPCION-ESP-NOW.md) |
+| **ESP-NOW** | Recibir los 7 bytes de la emisora y devolverle telemetría | [cap. 3](03-RECEPCION-ESP-NOW.md) |
 | **LEDC (PWM)** | Generar los pulsos del servo y el ESC | [cap. 4](04-PWM-SERVO-Y-ESC.md) |
 | **led_strip / RMT** | Manejar los 3 LEDs WS2812 | [cap. 5](05-LEDS.md) |
 | **Fail-safe** | Parar el coche si se pierde la señal | [cap. 6](06-FAILSAFE.md) |

@@ -40,8 +40,20 @@ código.
 | `CONTROL_HZ` | Frecuencia de la tarea de control | `100` |
 | `FAILSAFE_MS` | Sin paquete durante este tiempo → posición segura | `500` |
 
+> **La telemetría no tiene `#define`.** El ritmo del paquete de vuelta está escrito
+> tal cual en el paso 5 de `control_task`: `ahora - tUltimaTelem >= 200`, o sea cada
+> **200 ms (~5 Hz)**. Si quisieras que la emisora refrescase la cobertura más a menudo,
+> ahí es donde se toca, pero no bajes mucho de ahí sin motivo: cada paquete de vuelta
+> es tiempo de antena que le quitas al flujo de control de 50 Hz, que es lo que de
+> verdad importa. Ver [Recepción ESP-NOW](03-RECEPCION-ESP-NOW.md).
+
 ## Problemas típicos y cómo resolverlos
 
+- **He actualizado y ahora el coche no se mueve nada.** Lo primero que hay que
+  descartar: el paquete de control ha pasado de 3 a 7 bytes, así que **hay que
+  reflashear las dos placas**. Con una nueva y otra vieja, el tamaño no cuadra y los
+  paquetes se descartan en silencio. Lo explica
+  [Recepción ESP-NOW](03-RECEPCION-ESP-NOW.md).
 - **El coche gira poco o se pasa de recorrido.** Ajusta `SERVO_US_MIN` y
   `SERVO_US_MAX`. Acércalos entre sí para un giro más suave; sepáralos para uno más
   amplio. Ve poco a poco: si te pasas, el servo forzará contra el tope físico y

@@ -79,6 +79,13 @@ En resumen:
 Los LEDs apagados no son solo estética: son tu **aviso visual** de que el coche se
 quedó sin órdenes. Si ves el coche a oscuras, ya sabes que no te está oyendo.
 
+> **Y en fail-safe el coche también se calla.** Cuando salta, la tarea de control da
+> la vuelta al bucle sin llegar al paso de la telemetría, así que **deja de mandar el
+> paquete de vuelta**. Eso tiene un efecto útil al otro lado: la emisora, al ver que
+> no le llega telemetría desde hace más de un segundo, sabe que ha perdido el coche y
+> apaga el icono de cobertura de su pantalla. Los dos extremos se dan cuenta de la
+> caída, cada uno por su lado. Ver [Recepción ESP-NOW](03-RECEPCION-ESP-NOW.md).
+
 ## Se recupera solo
 
 El fail-safe no es una trampa de la que haya que rescatar al coche a mano. En cuanto

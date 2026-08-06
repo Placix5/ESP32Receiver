@@ -9,7 +9,7 @@ C3 tiene un solo núcleo**.
 
 El ESP32-S3 de la emisora tenía dos núcleos y podía clavar el USB en uno y dejar el
 otro libre. El C3 no: tiene **un único procesador RISC-V** que lo hace *todo*
-—atender el Wi-Fi, mover el servo, pintar los LEDs— turnándose muy rápido.
+(atender el Wi-Fi, mover el servo, pintar los LEDs) turnándose muy rápido.
 
 Eso obliga a ser cuidadoso: si una parte del programa acapara el núcleo, las demás
 se resienten. Y lo más delicado que corre en ese núcleo es la **recepción de
@@ -25,9 +25,10 @@ flowchart LR
         CB["callback on_data_recv()<br/>entra, copia, sale"]
     end
     subgraph Control["control_task (nuestra, 100 Hz)"]
-        L[Lee el estado] --> FS[Fail-safe] --> M[Servo + ESC + LEDs]
+        L[Lee el estado] --> FS[Fail-safe] --> M[Servo + ESC + LEDs] --> T["Telemetría<br/>cada 200 ms"]
     end
     CB -->|estado compartido| L
+    T -.->|esp_now_send| OUT[A la emisora]
 ```
 
 ### 1. El callback: cortísimo a propósito
@@ -39,8 +40,18 @@ cuentas, estaría robándole tiempo justo a la parte que recibe los paquetes. El
 resultado sería paradójico: por procesar bien un paquete, perderíamos los
 siguientes.
 
-Por eso el callback hace lo mínimo —copiar los 3 bytes, marcar la hora y salir— y le
-pasa el marrón a otro.
+Por eso el callback hace lo mínimo (copiar los 7 bytes, marcar la hora, apuntar el
+`t_ms` y el RSSI, y salir) y le pasa el marrón a otro.
+
+> **Este es el motivo de que la telemetría NO se mande desde el callback**, que a
+> primera vista parecería el sitio natural: "me llega un paquete, contesto". Pero
+> `esp_now_send` no es gratis: mete el paquete en la cola de transmisión del Wi-Fi y
+> puede tardar lo suyo. Hacerlo dentro del callback significaría entretener a la tarea
+> de Wi-Fi **justo en el peor momento**, cuando está atendiendo la recepción. En este
+> proyecto ya pasó: bloquear el callback provoca **pérdida de paquetes en ráfagas**,
+> que es exactamente el fallo más difícil de diagnosticar (va bien un rato y de golpe
+> el coche da un tirón). Así que el callback solo deja los datos preparados en unas
+> variables, y quien los envía es la tarea de control, con calma y a su ritmo.
 
 ### 2. La tarea de control: el músculo, a 100 Hz
 
@@ -52,8 +63,9 @@ xTaskCreate(control_task, "control_task", 4096, NULL, 5, NULL);
 ```
 
 En cada vuelta: mira si hay comando nuevo, comprueba el fail-safe, mueve el servo y
-el ESC, y actualiza los LEDs. Para mantener el ritmo exacto usa `vTaskDelayUntil`,
-que la despierta en el instante justo sin acumular deriva:
+el ESC, actualiza los LEDs y, si toca, manda la telemetría de vuelta. Para mantener el
+ritmo exacto usa `vTaskDelayUntil`, que la despierta en el instante justo sin acumular
+deriva:
 
 ```c
 const TickType_t periodo = pdMS_TO_TICKS(1000 / CONTROL_HZ);   // 10 ms
@@ -68,6 +80,23 @@ Los 10 ms van de sobra: la emisora manda cada ~20 ms, así que revisar el doble 
 rápido garantiza que ningún comando espere. Y entre vuelta y vuelta la tarea
 **duerme**, dejándole el núcleo al Wi-Fi. Ese "dormir" es la clave para que un solo
 núcleo dé para todo.
+
+### Tareas rápidas y tareas lentas dentro de la misma vuelta
+
+Fíjate en que no todo lo que hay dentro del bucle va a 100 Hz. La tarea se despierta
+cada 10 ms, pero cada cosa se hace a su ritmo mirando el reloj:
+
+| Trabajo | Cada cuánto | Cómo se controla |
+|---------|-------------|------------------|
+| Leer el comando y aplicarlo | cada vuelta (10 ms) | siempre |
+| Comprobar el fail-safe | cada vuelta (10 ms) | siempre |
+| Fase del parpadeo de LEDs | 100 ms | `INTERVALO_PARPADEO` |
+| Mandar la telemetría | 200 ms | `ahora - tUltimaTelem >= 200` |
+
+Es el patrón clásico de "un solo bucle, varios relojes", y evita tener que crear una
+tarea nueva (con su pila y su cambio de contexto) para algo que se hace cinco veces
+por segundo. La telemetría, además, es lo último de la vuelta: si algo va justo de
+tiempo, lo importante ya se ha hecho.
 
 ## La cerradura: `portMUX` y las secciones críticas
 
@@ -105,10 +134,42 @@ misma técnica que usa la emisora para compartir estado entre sus tareas.
 > bytes es una operación **atómica** (indivisible): nunca la pillas a medias. Para
 > algo tan simple, la cerradura sobra.
 
+### Los datos de la telemetría tampoco necesitan cerradura
+
+Las variables del canal de vuelta juegan a lo mismo:
+
+```c
+static volatile uint32_t ultimo_t_ms = 0;    // t_ms del último control recibido (el eco)
+static volatile int8_t   ultimo_rssi = 0;    // RSSI del último control recibido
+static volatile bool     emisora_conocida = false;
+```
+
+Las escribe el callback y las lee la tarea de control, igual que `estadoRx`... pero
+aquí **no hace falta `portMUX`**, y por la misma razón que con `ultimoPaquete`: son
+tipos de **32 y 8 bits alineados**, y en el RISC-V del C3 leerlos o escribirlos es una
+sola instrucción, indivisible. No existe el "medio valor". El peor caso posible es que
+la tarea lea el dato de un paquete y un microsegundo después llegue otro más nuevo, lo
+cual da exactamente igual: son cifras informativas para una pantalla.
+
+Con `estadoRx` sí hace falta la cerradura porque son **7 bytes juntos que tienen que
+ser coherentes entre sí** (no quieres el modo nuevo con el ángulo viejo). Aquí, en
+cambio, cada valor se sostiene solo.
+
+El `volatile` de esas declaraciones es otra cosa distinta y también necesaria: le dice
+al compilador que **puede cambiar por su cuenta**, fuera del flujo del bucle. Sin él,
+el optimizador tendría toda la razón del mundo al pensar "esta variable nadie la toca
+dentro del `while`, me la guardo en un registro", y la tarea se quedaría leyendo un
+valor congelado para siempre.
+
+> `emisora_mac` (6 bytes) no es `volatile` ni va protegida, y aquí el que manda es el
+> orden: solo se escribe **una vez**, y `emisora_conocida` no se pone a `true` hasta
+> **después** de haberla copiado. La tarea de control nunca mira la MAC sin haber visto
+> antes esa bandera, así que cuando la lee ya está completa.
+
 ## `app_main` arranca todo y se aparta
 
 Como en la emisora, aquí `app_main` no se queda en un bucle infinito estilo Arduino.
-Prepara el terreno —NVS, LEDs, PWM, Wi-Fi/ESP-NOW—, lanza la tarea de control y
+Prepara el terreno (NVS, LEDs, PWM, Wi-Fi/ESP-NOW), lanza la tarea de control y
 **termina tranquilamente**. La tarea sigue corriendo por su cuenta:
 
 ```c

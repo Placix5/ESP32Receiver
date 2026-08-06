@@ -23,11 +23,12 @@ interese. Cada página tiene al pie una navegación para moverte.
 1. [**Qué es el receptor**](01-QUE-ES-EL-RECEPTOR.md) — su papel dentro del
    sistema y por qué es, a propósito, el lado sencillo.
 2. [**Arquitectura**](02-ARQUITECTURA.md) — el viaje de una orden desde que entra
-   por la antena hasta que mueve la rueda.
+   por la antena hasta que mueve la rueda, y el paquete que el coche devuelve.
 
 ### La conversación
 3. [**Recepción ESP-NOW**](03-RECEPCION-ESP-NOW.md) — recibir sin conexión, unicast
-   por MAC, Long Range, sin power save y el callback mínimo.
+   por MAC, Long Range, sin power save, el callback mínimo y la **telemetría de
+   vuelta** (eco de tiempo + RSSI) que hace que el enlace sea bidireccional.
 
 ### Mover el coche
 4. [**PWM: servo y ESC**](04-PWM-SERVO-Y-ESC.md) — cómo el periférico LEDC convierte
@@ -38,16 +39,17 @@ interese. Cada página tiene al pie una navegación para moverte.
 ### Seguridad y sistema
 6. [**Fail-safe**](06-FAILSAFE.md) — la red de seguridad que para el coche si se
    pierde la señal, y por qué depende del flujo constante de la emisora.
-7. [**FreeRTOS**](07-FREERTOS.md) — un solo núcleo, la tarea de control a 100 Hz y
-   por qué el callback tiene que ser cortísimo.
+7. [**FreeRTOS**](07-FREERTOS.md) — un solo núcleo, la tarea de control a 100 Hz,
+   por qué el callback tiene que ser cortísimo y por qué la telemetría se manda
+   desde la tarea y no desde él.
 
 ### La práctica
 8. [**Entorno y puesta en marcha**](08-ENTORNO-Y-PUESTA-EN-MARCHA.md) — instalar
    ESP-IDF, compilar para el C3, flashear y emparejar las dos placas por MAC.
 9. [**Adaptarlo a tu coche**](09-ADAPTARLO.md) — pines, rangos de pulso, brillo y
    calibración para tu chasis.
-10. [**Hoja de ruta**](10-HOJA-DE-RUTA.md) — lo que falta, el motor de sonido
-    aparcado y en qué puedes echar una mano.
+10. [**Hoja de ruta**](10-HOJA-DE-RUTA.md) — lo que falta (la batería del coche es
+    el siguiente paso), el motor de sonido aparcado y en qué puedes echar una mano.
 
 ---
 

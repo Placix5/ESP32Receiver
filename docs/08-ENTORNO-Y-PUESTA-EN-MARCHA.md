@@ -95,6 +95,12 @@ Sustituye `PUERTO` por tu puerto serie. Sal del monitor con `Ctrl+]`.
 Este es el paso que más despista si vienes solo de la emisora. Para que el coche
 obedezca, las dos placas tienen que cuadrar en **dos cosas**:
 
+> ⚠️ **Antes de nada: flashea las DOS placas con la versión actual.** El paquete de
+> control ha crecido de 3 a 7 bytes (lleva ahora la marca de tiempo para medir la
+> latencia). Cada extremo descarta lo que no mida lo que espera, así que una placa
+> nueva con otra vieja **no se entienden**: el coche se queda quieto y a oscuras sin
+> dar ningún error. Lo cuenta [Recepción ESP-NOW](03-RECEPCION-ESP-NOW.md).
+
 ### 1. La MAC del receptor va en la emisora
 
 Nada más flashear el receptor, mira el monitor. Verás una línea así:
@@ -106,6 +112,10 @@ I (…) receptor: MAC WiFi STA (esta es la que va en client_mac del emisor): 3C:
 Copia esa MAC y ponla en la variable `client_mac` del código de la **emisora**;
 luego reflashea la emisora. Con eso, la emisora le hablará directamente a tu coche.
 Todo esto se explica en [Recepción ESP-NOW](03-RECEPCION-ESP-NOW.md).
+
+> **Y solo en esa dirección.** Para la telemetría de vuelta no hay nada que
+> configurar: el receptor **aprende la MAC de la emisora** del propio paquete que
+> recibe. Una MAC a mano, y solo una.
 
 ### 2. El Long Range tiene que coincidir
 
@@ -132,9 +142,18 @@ flowchart TD
    hay señal). Es lo correcto.
 4. Enciende la emisora. En cuanto lleguen paquetes, los LEDs se encienden en el
    color del modo y el servo responde al mando. Ya conduces.
+5. **Mira la pantalla de la emisora.** Si ves el icono de cobertura con barras, los
+   dBm y un `PING: xx MS` con un número razonable (unos pocos milisegundos), es que el
+   **canal de vuelta también funciona**: el coche está contestando. Es la
+   comprobación más rápida de que el enlace está sano en los dos sentidos.
 
-> Si el coche no reacciona: repasa la MAC (paso 1), el Long Range (paso 2) y que las
-> masas estén unidas. Casi siempre es una de esas tres.
+> Si el coche no reacciona: repasa que ambas placas estén flasheadas con la versión
+> nueva (el paquete de 7 bytes), la MAC (paso 1), el Long Range (paso 2) y que las
+> masas estén unidas. Casi siempre es una de esas cuatro.
+
+> Si el coche **sí** obedece pero la emisora no muestra cobertura ni ping, entonces lo
+> que falla es solo el camino de vuelta: mira que la emisora tenga registrado su
+> callback de recepción y que las dos `Telemetria` midan lo mismo a los dos lados.
 
 ---
 
