@@ -32,7 +32,7 @@ static const char *TAG = "receptor";
 #define PIN_SERVO      3
 #define SERVO_US_MIN   500
 #define SERVO_US_MAX   2500
-#define SERVO_CENTRO   90            // ángulo 0-180 de "recto" en reposo/failsafe
+#define SERVO_CENTRO   85            // "recto" hasta el primer paquete (= ANGULO_CENTRO del emisor); luego manda su trim
 
 // --- ESC del motor (pulso 50 Hz) ---
 #define PIN_ESC        2
@@ -73,14 +73,17 @@ typedef struct __attribute__((packed)) MensajeRadio {
   uint8_t  modo_conduccion;
   uint8_t  pwm_motor;
   uint8_t  angulo_servo;
+  uint8_t  angulo_centro;   // trim del emisor: a dónde van las ruedas en failsafe
   uint32_t t_ms;            // marca de tiempo del emisor
 } MensajeRadio;
+_Static_assert(sizeof(MensajeRadio) == 8, "MensajeRadio debe medir lo mismo en el emisor");
 
 // VUELTA (coche -> emisora). Telemetría a baja frecuencia. Idéntica a la del emisor.
 typedef struct __attribute__((packed)) Telemetria {
   uint32_t t_ms_eco;        // eco del t_ms del último control recibido -> RTT
   int8_t   rssi_coche;      // RSSI (dBm) que ve el coche
 } Telemetria;
+_Static_assert(sizeof(Telemetria) == 5, "Telemetria debe medir lo mismo en el emisor");
 
 // =====================================================================
 //  VARIABLES GLOBALES
@@ -89,16 +92,17 @@ static led_strip_handle_t led_strip;
 
 // Estado compartido: lo ESCRIBE el callback de ESP-NOW (tarea WiFi) y lo LEE la
 // tarea de control. Se protege con un portMUX (igual que en el emisor).
-static MensajeRadio estadoRx = { 0, ESC_NEUTRO, SERVO_CENTRO, 0 };
+static MensajeRadio estadoRx = { 0, ESC_NEUTRO, SERVO_CENTRO, SERVO_CENTRO, 0 };
 static portMUX_TYPE rxMux = portMUX_INITIALIZER_UNLOCKED;
 static volatile bool hayNuevas = false;
-// Marca de tiempo del último paquete (reloj del failsafe). uint32_t alineado => lectura
-// atómica en el C3, se puede leer fuera de la sección crítica.
+// Marca de tiempo del último paquete (reloj del failsafe).
 static volatile uint32_t ultimoPaquete = 0;
 
 // Telemetría de vuelta hacia la emisora
 static volatile uint32_t ultimo_t_ms = 0;    // t_ms del último control recibido (para el eco)
 static volatile int8_t   ultimo_rssi = 0;    // RSSI del último control recibido
+// shortcut: nos quedamos con el primer emisor válido hasta reiniciar. Evita obedecer a otro
+// por accidente, pero no a quien falsifique la MAC: para eso, cifrar ESP-NOW.
 static uint8_t emisora_mac[6];               // MAC del emisor, aprendida del propio paquete
 static volatile bool emisora_conocida = false;
 
@@ -222,10 +226,20 @@ static uint8_t throttle_desde_pwm(uint8_t pwm) {
 // =====================================================================
 //  CALLBACK ESP-NOW  (contexto tarea WiFi)  — mínimo y rápido
 // =====================================================================
+// ¿Nos fiamos de este paquete? Dirigido a nosotros (no broadcast), con valores posibles y
+// de nuestra emisora. Lo que no pase por aquí tampoco cuenta para el failsafe.
+static bool paquete_valido(const esp_now_recv_info_t *info, const MensajeRadio *m) {
+    if (info->des_addr[0] & 0x01) return false;   // broadcast / multicast
+    if (m->modo_conduccion > 2 || m->pwm_motor > 180 ||
+        m->angulo_servo > 180 || m->angulo_centro > 180) return false;
+    return !emisora_conocida || memcmp(info->src_addr, emisora_mac, 6) == 0;
+}
+
 static void on_data_recv(const esp_now_recv_info_t *info, const uint8_t *data, int len) {
     if (len == (int)sizeof(MensajeRadio)) {
         MensajeRadio m;
         memcpy(&m, data, sizeof(m));
+        if (!paquete_valido(info, &m)) return;
 
         portENTER_CRITICAL(&rxMux);        // sección crítica: escritura atómica
         estadoRx = m;
@@ -250,7 +264,7 @@ static void control_task(void *arg) {
     const TickType_t periodo = pdMS_TO_TICKS(1000 / CONTROL_HZ);
     TickType_t ultimaHora = xTaskGetTickCount();
 
-    MensajeRadio estado = { 0, ESC_NEUTRO, SERVO_CENTRO, 0 };
+    MensajeRadio estado = { 0, ESC_NEUTRO, SERVO_CENTRO, SERVO_CENTRO, 0 };
     bool enFailsafe = false;
 
     // Estado de la máquina de LEDs
@@ -271,16 +285,19 @@ static void control_task(void *arg) {
             hayNuevas = false;
             nuevas = true;
         }
+        uint32_t ultimo = ultimoPaquete;
         portEXIT_CRITICAL(&rxMux);
 
+        // Después de copiar 'ultimo': si llegara un paquete entre medias, la resta sin signo
+        // se desbordaría y saltaría un failsafe falso.
         uint32_t ahora = millis();
 
         // 2) FAILSAFE: sin señal -> todo a posición segura y no seguimos
-        if (ahora - ultimoPaquete > FAILSAFE_MS) {
+        if (ahora - ultimo > FAILSAFE_MS) {
             if (!enFailsafe) {
                 enFailsafe = true;
                 aplicar_esc(ESC_NEUTRO);
-                aplicar_servo(SERVO_CENTRO);
+                aplicar_servo(estado.angulo_centro);   // recto según el trim del emisor
                 parpadeando = false;
                 led_strip_clear(led_strip);   // luces apagadas = "sin señal"
                 ledsPrevios = -1;             // fuerza refrescar al recuperar señal

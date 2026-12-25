@@ -13,5 +13,6 @@
     "--query-driver=**",
     "--compile-commands-dir=c:\\programacion\\ESP32Receiver\\build"
   ],
-  "idf.flashType": "UART"
+  "idf.flashType": "UART",
+  "idf.port": "COM12"
 }

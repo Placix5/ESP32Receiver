@@ -12,7 +12,7 @@ está en el aire. A partir de ahí:
 1. **La antena del C3 capta el paquete.** El Wi-Fi del chip lo recibe y, como
    llevamos ESP-NOW registrado, dispara un *callback* (una función que salta sola
    cuando llega algo).
-2. **El callback copia los 7 bytes y sale corriendo.** No hace cuentas ni mueve
+2. **El callback copia los 8 bytes y sale corriendo.** No hace cuentas ni mueve
    nada: solo guarda el paquete en una variable compartida, apunta la hora de
    llegada, se queda con la marca de tiempo del emisor y el RSSI de ese paquete, y
    termina. Cuanto menos tiempo pase aquí, mejor recibe la radio (ver
@@ -59,7 +59,7 @@ Dos "actores" se reparten el trabajo, y esa separación es el corazón del dise�
 
 ```mermaid
 flowchart TD
-    RX[Antena Wi-Fi] -->|paquete de 7 bytes| CB["callback on_data_recv()<br/>(contexto WiFi)"]
+    RX[Antena Wi-Fi] -->|paquete de 8 bytes| CB["callback on_data_recv()<br/>(contexto WiFi)"]
     CB -->|copia rápida bajo portMUX| EST["estado compartido<br/>estadoRx + marca de tiempo"]
     CB -->|"guarda t_ms, RSSI y la MAC del emisor"| TEL["ultimo_t_ms<br/>ultimo_rssi<br/>emisora_mac"]
     EST -->|lee cada 10 ms| CT["control_task()<br/>100 Hz"]
@@ -86,20 +86,21 @@ pequeña cerradura (`portMUX`) para que no se pisen. Todo esto lo desmenuzamos e
 Para que los dos lados se entiendan, las estructuras son **idénticas** a las de la
 emisora, byte por byte. En el código ([`main/main.c`](../main/main.c)) son estas dos.
 
-### De ida (emisora → coche): 7 bytes
+### De ida (emisora → coche): 8 bytes
 
 ```c
 typedef struct __attribute__((packed)) MensajeRadio {
   uint8_t  modo_conduccion;  // 0 = Eco, 1 = Normal, 2 = Sport
   uint8_t  pwm_motor;        // valor para el variador (0-180, 90 = neutro)
-  uint8_t  angulo_servo;     // ángulo de la dirección (0-180, 90 = recto)
+  uint8_t  angulo_servo;     // ángulo de la dirección (0-180)
+  uint8_t  angulo_centro;    // "recto" según el trim de la emisora (para el fail-safe)
   uint32_t t_ms;             // marca de tiempo del emisor (millis() al enviar)
 } MensajeRadio;
 ```
 
-Los tres números de siempre, un byte cada uno, más los **4 bytes del `t_ms`**. Ese
-cuarto campo es el que ha hecho crecer el paquete de 3 a 7 bytes, y el receptor no lo
-mira: lo guarda para devolverlo.
+Los tres números de siempre, un byte cada uno, el **centro de la dirección** (el que ha
+hecho crecer el paquete de 7 a 8 bytes: es a donde van las ruedas en fail-safe) y los
+**4 bytes del `t_ms`**, que el receptor no mira: los guarda para devolverlos.
 
 ### De vuelta (coche → emisora): 5 bytes
 
@@ -119,15 +120,14 @@ radio son siempre negativos, del orden de -40 (pegado) a -100 (al borde del alca
 
 El `__attribute__((packed))` le dice al compilador que **no deje huecos** entre los
 campos: los procesadores a veces dejan espacios en blanco para alinear los datos y
-leer más rápido, pero aquí no lo queremos. Sin `packed`, el `uint32_t` seguramente
-haría que la estructura ocupara 8 bytes en vez de 7, y a los dos lados de la radio
-podría no coincidir. Cada extremo tiene que sacar exactamente los mismos bytes, en el
+leer más rápido, pero aquí no lo queremos: a los dos lados de la radio podría no
+coincidir. Cada extremo tiene que sacar exactamente los mismos bytes, en el
 mismo orden y sin huecos.
 
 > ⚠️ **Al cambiar el paquete hay que reflashear las DOS placas.** Cada lado
 > comprueba el tamaño de lo que le llega (`len == sizeof(...)`) y descarta lo que no
-> cuadre. Si dejas la emisora con la versión vieja de 3 bytes y el receptor con la
-> nueva de 7, el coche **tirará todos los paquetes a la basura** y no se moverá ni un
+> cuadre. Si dejas la emisora con la versión vieja de 7 bytes y el receptor con la
+> nueva de 8, el coche **tirará todos los paquetes a la basura** y no se moverá ni un
 > milímetro: ni error, ni aviso, solo un coche mudo con el fail-safe puesto.
 
 En las siguientes secciones abrimos cada tramo: primero cómo llega el paquete (y cómo

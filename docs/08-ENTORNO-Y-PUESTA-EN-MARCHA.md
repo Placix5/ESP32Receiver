@@ -96,8 +96,8 @@ Este es el paso que más despista si vienes solo de la emisora. Para que el coch
 obedezca, las dos placas tienen que cuadrar en **dos cosas**:
 
 > ⚠️ **Antes de nada: flashea las DOS placas con la versión actual.** El paquete de
-> control ha crecido de 3 a 7 bytes (lleva ahora la marca de tiempo para medir la
-> latencia). Cada extremo descarta lo que no mida lo que espera, así que una placa
+> control ha crecido de 7 a 8 bytes (lleva ahora el centro de la dirección, para el
+> fail-safe). Cada extremo descarta lo que no mida lo que espera, así que una placa
 > nueva con otra vieja **no se entienden**: el coche se queda quieto y a oscuras sin
 > dar ningún error. Lo cuenta [Recepción ESP-NOW](03-RECEPCION-ESP-NOW.md).
 
@@ -148,7 +148,7 @@ flowchart TD
    comprobación más rápida de que el enlace está sano en los dos sentidos.
 
 > Si el coche no reacciona: repasa que ambas placas estén flasheadas con la versión
-> nueva (el paquete de 7 bytes), la MAC (paso 1), el Long Range (paso 2) y que las
+> nueva (el paquete de 8 bytes), la MAC (paso 1), el Long Range (paso 2) y que las
 > masas estén unidas. Casi siempre es una de esas cuatro.
 
 > Si el coche **sí** obedece pero la emisora no muestra cobertura ni ping, entonces lo

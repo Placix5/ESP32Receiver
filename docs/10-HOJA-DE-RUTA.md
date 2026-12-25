@@ -16,7 +16,7 @@ emisora** del propio paquete recibido, así que no hay ninguna dirección que co
 en este lado. Todo el detalle está en
 [Recepción ESP-NOW](03-RECEPCION-ESP-NOW.md).
 
-> Recuerda que este cambio hizo crecer el paquete de control de 3 a 7 bytes, así que
+> El paquete de control mide ahora 8 bytes (antes 7), así que
 > **las dos placas tienen que ir flasheadas con la versión nueva**.
 
 ## Lo que todavía no está pulido (y me consta)
@@ -37,10 +37,9 @@ en este lado. Todo el detalle está en
 - **No se comprueban los errores de arranque.** Si el LED, el PWM o la radio fallan
   al iniciarse, el programa sigue como si nada. Lo suyo sería abortar con un mensaje
   claro (varias llamadas de init devuelven un `esp_err_t` que ahora se ignora).
-- **Sin cifrado ni lista de emisores permitidos.** Ahora mismo el receptor acepta
-  cualquier paquete de 7 bytes que le llegue en su canal, y le contesta a quien sea.
-  Filtrar por la MAC del emisor o cifrar el enlace (el peer se añade con
-  `encrypt = false`) lo haría más robusto.
+- **Sin cifrado.** El receptor se queda con la primera emisora válida que oye al
+  encenderse e ignora al resto, pero una MAC se puede falsificar. Cifrar el enlace (el
+  peer se añade con `encrypt = false`) lo haría robusto de verdad.
 - **Ni temperatura del ESC ni corriente.** Con el canal de vuelta ya montado, meter
   más sensores es sobre todo cuestión de añadir campos a la `Telemetria`.
 

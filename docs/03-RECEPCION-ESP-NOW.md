@@ -103,6 +103,7 @@ static void on_data_recv(const esp_now_recv_info_t *info, const uint8_t *data, i
     if (len == (int)sizeof(MensajeRadio)) {
         MensajeRadio m;
         memcpy(&m, data, sizeof(m));
+        if (!paquete_valido(info, &m)) return;   // ¿es de nuestra emisora y tiene sentido?
 
         portENTER_CRITICAL(&rxMux);        // cerramos la puerta un instante
         estadoRx = m;
@@ -124,9 +125,13 @@ static void on_data_recv(const esp_now_recv_info_t *info, const uint8_t *data, i
 Los detalles que importan:
 
 - **Comprueba el tamaño** (`len == sizeof(MensajeRadio)`). Si llega un paquete que
-  no mide exactamente **7 bytes**, lo ignora. Es una defensa barata contra basura o
+  no mide exactamente **8 bytes**, lo ignora. Es una defensa barata contra basura o
   contra otro emisor que hable otro idioma... **y también contra tu propia emisora si
   la dejaste sin reflashear** (ver el aviso al final del capítulo).
+- **Comprueba quién habla y qué dice** (`paquete_valido`). Descarta los *broadcast*, los
+  valores imposibles (modo mayor que 2, motor o ángulos por encima de 180) y todo lo que
+  no venga de la emisora que ya conoce. Un paquete descartado tampoco cuenta como señal
+  para el fail-safe.
 - **Solo copia y marca.** No mueve el servo, no toca los LEDs, no hace cuentas y,
   muy importante, **no manda la telemetría**. Ese trabajo lo hará la tarea de
   control. ¿Por qué? Porque este callback corre dentro de la tarea de Wi-Fi, y si se
@@ -206,10 +211,10 @@ static uint8_t emisora_mac[6];               // MAC del emisor, aprendida del pr
 static volatile bool emisora_conocida = false;
 ```
 
-Es un diseño agradable: el coche **no decide con quién habla, solo devuelve la pelota
-a quien se la ha lanzado**. Cambias de emisora, la nueva le habla, y el coche empieza a
-contestarle a ella sin que tú toques una línea. (El emparejamiento sigue siendo
-firme, porque quien filtra es la emisora: ella solo habla con la MAC de tu coche).
+Desde ese momento, y **hasta que lo apagues**, el coche solo obedece a esa emisora. Si
+cambias de emisora, reinicia el coche y aprenderá la nueva sin que toques una línea.
+Esto evita que obedezca a otra por accidente, pero no protege de alguien que falsifique
+la MAC a propósito; para eso haría falta cifrar el enlace.
 
 ### El peer, una sola vez
 
@@ -262,7 +267,7 @@ receptor no muestra nada porque no tiene pantalla, y así sigue siendo el lado s
 ## ⚠️ Aviso: al crecer el paquete, hay que flashear los dos lados
 
 Este es el error con el que te vas a topar si actualizas solo una placa. El paquete de
-control ha pasado de **3 a 7 bytes**, y los dos extremos comprueban el tamaño de lo
+control ha pasado de **7 a 8 bytes**, y los dos extremos comprueban el tamaño de lo
 que reciben:
 
 ```c
@@ -270,7 +275,7 @@ if (len == (int)sizeof(MensajeRadio)) { /* ...solo entonces lo hace caso... */ }
 ```
 
 Esa comprobación es buena, te protege de basura, pero también es implacable: si la
-emisora sigue mandando 3 bytes, el receptor los **descarta en silencio**. Sin error,
+emisora sigue mandando 7 bytes, el receptor los **descarta en silencio**. Sin error,
 sin aviso, sin log. Desde fuera lo que ves es un coche encendido, con los LEDs
 apagados y el fail-safe puesto, que no responde al mando. Y te vuelves loco buscando un
 problema de radio que no existe.

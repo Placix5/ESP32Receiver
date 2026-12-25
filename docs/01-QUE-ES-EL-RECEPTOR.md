@@ -66,7 +66,7 @@ lo que vas a encontrar en el resto de la documentación:
 
 | Pieza | Para qué | Dónde |
 |-------|----------|-------|
-| **ESP-NOW** | Recibir los 7 bytes de la emisora y devolverle telemetría | [cap. 3](03-RECEPCION-ESP-NOW.md) |
+| **ESP-NOW** | Recibir los 8 bytes de la emisora y devolverle telemetría | [cap. 3](03-RECEPCION-ESP-NOW.md) |
 | **LEDC (PWM)** | Generar los pulsos del servo y el ESC | [cap. 4](04-PWM-SERVO-Y-ESC.md) |
 | **led_strip / RMT** | Manejar los 3 LEDs WS2812 | [cap. 5](05-LEDS.md) |
 | **Fail-safe** | Parar el coche si se pierde la señal | [cap. 6](06-FAILSAFE.md) |

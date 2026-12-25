@@ -33,10 +33,15 @@ Y la tarea de control, en cada vuelta (100 veces por segundo), comprueba si ha
 pasado demasiado tiempo:
 
 ```c
-if (ahora - ultimoPaquete > FAILSAFE_MS) {
+if (ahora - ultimo > FAILSAFE_MS) {   // 'ultimo' = copia de ultimoPaquete
     // ...sin señal: a posición segura...
 }
 ```
+
+El orden importa: primero se copia `ultimoPaquete` (dentro de la sección crítica) y
+**después** se mira el reloj. Al revés, un paquete que llegara justo entre medias
+tendría una hora posterior a `ahora`, la resta sin signo se desbordaría y saltaría un
+fail-safe falso.
 
 `FAILSAFE_MS` está en **500 ms**. ¿Por qué medio segundo? Porque la emisora manda a
 unos 50 paquetes por segundo (uno cada ~20 ms). Que pasen 500 ms sin recibir nada
@@ -61,7 +66,7 @@ vez** (no lo repite en bucle) y deja de aplicar comandos:
 if (!enFailsafe) {
     enFailsafe = true;
     aplicar_esc(ESC_NEUTRO);        // motor parado
-    aplicar_servo(SERVO_CENTRO);    // ruedas rectas
+    aplicar_servo(estado.angulo_centro);   // ruedas rectas, según el trim de la emisora
     parpadeando = false;
     led_strip_clear(led_strip);     // luces apagadas = "sin señal"
     ESP_LOGW(TAG, "FAILSAFE: sin senal del mando -> neutro");
@@ -108,9 +113,9 @@ receptor confía en ese latido para distinguir "todo va bien y no toco nada" de 
 he quedado solo".
 
 > Nota de contexto: en el [otro repositorio](https://github.com/Placix5/ESP32Transmitter)
-> se comenta que la emisora, si se desconecta el mando, simplemente deja de enviar.
-> Funciona precisamente porque este fail-safe del receptor cubre esa parte. Es la
-> red de seguridad del sistema entero.
+> la emisora tiene su propia red: si se desconecta el mando, sigue
+> enviando pero en neutro. Este fail-safe cubre lo demás: que la emisora se apague o te
+> vayas de rango.
 
 ---
 

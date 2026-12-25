@@ -19,14 +19,14 @@ la fuerza de la señal.
 Este repositorio es la otra mitad del proyecto
 [**ESP32Transmitter**](https://github.com/Placix5/ESP32Transmitter) (la emisora,
 que lee un mando de Xbox). Aquí vive un **ESP32-C3** que recibe por **ESP-NOW** un
-paquetito de 7 bytes y mueve el coche con él.
+paquetito de 8 bytes y mueve el coche con él.
 
 > Este repo es el **receptor**. La emisora (el mando de Xbox por USB) está en
 > **[ESP32Transmitter (TX)](https://github.com/Placix5/ESP32Transmitter)**. Los dos
 > tienen que estar flasheados para que el coche ande.
 
 > ⚠️ **Si vienes de una versión anterior, reflashea las DOS placas.** El paquete de
-> control ha crecido de 3 a 7 bytes. Cada lado descarta los paquetes que no midan lo
+> control ha crecido de 7 a 8 bytes. Cada lado descarta los paquetes que no midan lo
 > que espera, así que una placa nueva y otra vieja **no se entienden** y el coche no
 > se mueve.
 
@@ -37,7 +37,7 @@ paquetito de 7 bytes y mueve el coche con él.
 ```mermaid
 flowchart LR
     A[Mando Xbox] -->|cable USB| B[ESP32-S3<br/>EMISORA]
-    B -->|"ESP-NOW · control 50 Hz<br/>7 bytes"| C[ESP32-C3<br/>RECEPTOR<br/>este repo]
+    B -->|"ESP-NOW · control 50 Hz<br/>8 bytes"| C[ESP32-C3<br/>RECEPTOR<br/>este repo]
     C -.->|"ESP-NOW · telemetría 5 Hz<br/>eco de tiempo + RSSI"| B
     C -->|PWM 50 Hz| D[Servo dirección<br/>MG996R]
     C -->|PWM 50 Hz| E[Variador / ESC<br/>YS-60A-RTR]
@@ -57,8 +57,8 @@ el "PING: xx MS" de su OLED.
 
 ## Qué hace
 
-- **Recibe por ESP-NOW** un paquete de 7 bytes (`modo`, `motor`, `dirección` y la
-  marca de tiempo del emisor) que manda la emisora 50 veces por segundo.
+- **Recibe por ESP-NOW** un paquete de 8 bytes (`modo`, `motor`, `dirección`, el
+  centro de la dirección y la marca de tiempo del emisor) que manda la emisora 50 veces por segundo.
 - **Devuelve telemetría** a la emisora cada 200 ms (~5 Hz): el **eco de esa marca de
   tiempo** (con el que la emisora calcula la latencia ida y vuelta) y el **RSSI en
   dBm** que el coche está viendo. Así la emisora puede pintar la cobertura y el ping

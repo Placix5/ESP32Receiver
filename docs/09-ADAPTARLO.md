@@ -20,7 +20,7 @@ código.
 | Parámetro | Qué hace | Valor por defecto |
 |-----------|----------|-------------------|
 | `SERVO_US_MIN` / `SERVO_US_MAX` | Ancho de pulso en los extremos (µs) | `500` / `2500` |
-| `SERVO_CENTRO` | Ángulo (0–180) de "recto" en reposo y fail-safe | `90` |
+| `SERVO_CENTRO` | Ángulo (0–180) de "recto" **hasta que llega el primer paquete**; después manda el trim de la emisora | `85` |
 
 ### Variador (ESC)
 
@@ -50,7 +50,7 @@ código.
 ## Problemas típicos y cómo resolverlos
 
 - **He actualizado y ahora el coche no se mueve nada.** Lo primero que hay que
-  descartar: el paquete de control ha pasado de 3 a 7 bytes, así que **hay que
+  descartar: el paquete de control ha pasado de 7 a 8 bytes, así que **hay que
   reflashear las dos placas**. Con una nueva y otra vieja, el tamaño no cuadra y los
   paquetes se descartan en silencio. Lo explica
   [Recepción ESP-NOW](03-RECEPCION-ESP-NOW.md).
@@ -59,9 +59,10 @@ código.
   amplio. Ve poco a poco: si te pasas, el servo forzará contra el tope físico y
   zumbará. Recuerda que el ángulo lo calcula la [emisora](https://github.com/Placix5/ESP32Transmitter)
   (manda 0–180); aquí solo defines a qué pulso corresponde cada extremo.
-- **Las ruedas no quedan rectas en reposo.** Retoca `SERVO_CENTRO`, o centra la
-  dirección mecánicamente en el trapecio. Este mismo valor es al que vuelve el
-  [fail-safe](06-FAILSAFE.md), así que déjalo bien recto.
+- **Las ruedas no quedan rectas en reposo.** Ajusta el centro desde el modo
+  configuración de la emisora y guárdalo, o centra la dirección mecánicamente en el
+  trapecio. Ese mismo centro es al que vuelve el [fail-safe](06-FAILSAFE.md).
+  `SERVO_CENTRO` solo se usa al encender, antes del primer paquete.
 - **El motor va al revés (el gas frena).** El sentido del motor se invierte en la
   **emisora** con `MOTOR_INVERTIDO`; hazlo allí. Aquí en el receptor,
   `THROTTLE_INVERTED` solo sirve para que la barra de gas de los LEDs se encienda al
@@ -85,7 +86,7 @@ Antes de salir a rodar, calibra sobre la mesa:
 
 1. Coche **levantado**, ruedas al aire.
 2. Enciende receptor y emisora. Comprueba que el centro del stick deja la dirección
-   recta; si no, ajusta `SERVO_CENTRO`.
+   recta; si no, ajusta el centro desde la emisora.
 3. Prueba los extremos de dirección y ajusta `SERVO_US_MIN`/`SERVO_US_MAX` hasta que
    el servo llegue justo a los topes **sin forzar**.
 4. Prueba gas y freno con cuidado (¡ruedas al aire!). Ajusta el neutro y, si hace

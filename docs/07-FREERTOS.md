@@ -40,7 +40,7 @@ cuentas, estaría robándole tiempo justo a la parte que recibe los paquetes. El
 resultado sería paradójico: por procesar bien un paquete, perderíamos los
 siguientes.
 
-Por eso el callback hace lo mínimo (copiar los 7 bytes, marcar la hora, apuntar el
+Por eso el callback hace lo mínimo (copiar los 8 bytes, marcar la hora, apuntar el
 `t_ms` y el RSSI, y salir) y le pasa el marrón a otro.
 
 > **Este es el motivo de que la telemetría NO se mande desde el callback**, que a
@@ -121,18 +121,19 @@ portEXIT_CRITICAL(&rxMux);
 // La tarea de control LEE:
 portENTER_CRITICAL(&rxMux);
 if (hayNuevas) { estado = estadoRx; hayNuevas = false; nuevas = true; }
+uint32_t ultimo = ultimoPaquete;
 portEXIT_CRITICAL(&rxMux);
+uint32_t ahora = millis();   // siempre DESPUÉS de copiar 'ultimo'
 ```
 
-Entre `ENTER` y `EXIT`, nadie más puede tocar esa zona. Como el copiado son 3 bytes,
+Entre `ENTER` y `EXIT`, nadie más puede tocar esa zona. Como el copiado son 8 bytes,
 la cerradura se abre y se cierra en un suspiro, así que no molesta a la radio. Es la
 misma técnica que usa la emisora para compartir estado entre sus tareas.
 
-> **Truco de bajo nivel:** hay una variable, `ultimoPaquete` (el reloj del
-> fail-safe), que la tarea de control lee **fuera** de la sección crítica. Se puede
-> hacer porque es un `uint32_t` alineado, y en este chip leer o escribir esos 4
-> bytes es una operación **atómica** (indivisible): nunca la pillas a medias. Para
-> algo tan simple, la cerradura sobra.
+> **Una trampa que tenía este código:** `ultimoPaquete` (el reloj del fail-safe) se leía
+> fuera de la sección crítica y **después** de mirar la hora. Leer un `uint32_t` es
+> atómico, pero eso no bastaba: si llegaba un paquete entre las dos lecturas, saltaba
+> un fail-safe falso. Lo cuenta [Fail-safe](06-FAILSAFE.md).
 
 ### Los datos de la telemetría tampoco necesitan cerradura
 
@@ -145,13 +146,13 @@ static volatile bool     emisora_conocida = false;
 ```
 
 Las escribe el callback y las lee la tarea de control, igual que `estadoRx`... pero
-aquí **no hace falta `portMUX`**, y por la misma razón que con `ultimoPaquete`: son
+aquí **no hace falta `portMUX`**, y la razón es que son
 tipos de **32 y 8 bits alineados**, y en el RISC-V del C3 leerlos o escribirlos es una
 sola instrucción, indivisible. No existe el "medio valor". El peor caso posible es que
 la tarea lea el dato de un paquete y un microsegundo después llegue otro más nuevo, lo
 cual da exactamente igual: son cifras informativas para una pantalla.
 
-Con `estadoRx` sí hace falta la cerradura porque son **7 bytes juntos que tienen que
+Con `estadoRx` sí hace falta la cerradura porque son **8 bytes juntos que tienen que
 ser coherentes entre sí** (no quieres el modo nuevo con el ángulo viejo). Aquí, en
 cambio, cada valor se sostiene solo.
 
