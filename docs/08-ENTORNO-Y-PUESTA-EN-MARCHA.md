@@ -90,10 +90,10 @@ Sustituye `PUERTO` por tu puerto serie. Sal del monitor con `Ctrl+]`.
 > primera vez, porque está declarada en `main/idf_component.yml`. No hay que hacer
 > nada. La primera compilación tarda un buen rato; las siguientes vuelan.
 
-## Emparejar las dos placas (la MAC y el Long Range)
+## Emparejar las dos placas (la MAC)
 
 Este es el paso que más despista si vienes solo de la emisora. Para que el coche
-obedezca, las dos placas tienen que cuadrar en **dos cosas**:
+obedezca, la emisora tiene que conocer la **MAC del receptor**:
 
 > ⚠️ **Antes de nada: flashea las DOS placas con la versión actual.** El paquete de
 > control ha crecido de 7 a 8 bytes (lleva ahora el centro de la dirección, para el
@@ -101,7 +101,7 @@ obedezca, las dos placas tienen que cuadrar en **dos cosas**:
 > nueva con otra vieja **no se entienden**: el coche se queda quieto y a oscuras sin
 > dar ningún error. Lo cuenta [Recepción ESP-NOW](03-RECEPCION-ESP-NOW.md).
 
-### 1. La MAC del receptor va en la emisora
+### La MAC del receptor va en la emisora
 
 Nada más flashear el receptor, mira el monitor. Verás una línea así:
 
@@ -117,19 +117,11 @@ Todo esto se explica en [Recepción ESP-NOW](03-RECEPCION-ESP-NOW.md).
 > configurar: el receptor **aprende la MAC de la emisora** del propio paquete que
 > recibe. Una MAC a mano, y solo una.
 
-### 2. El Long Range tiene que coincidir
-
-El receptor arranca en modo **Long Range** (`WIFI_PROTOCOL_LR`). La emisora **tiene
-que estar en el mismo modo**. Si un lado lo lleva y el otro no, **no se hablan**,
-por muy bien que esté todo lo demás. Es la causa número uno de "las dos placas
-encendidas y ni se enteran".
-
 ```mermaid
 flowchart TD
     A[Flashea el receptor C3] --> B[Lee su MAC en el monitor]
     B --> C[Pon la MAC en client_mac de la emisora]
-    C --> D[Asegura que ambos van en Long Range]
-    D --> E[Flashea la emisora S3]
+    C --> E[Flashea la emisora S3]
     E --> F[Enciende los dos: ya se hablan]
 ```
 
@@ -148,8 +140,8 @@ flowchart TD
    comprobación más rápida de que el enlace está sano en los dos sentidos.
 
 > Si el coche no reacciona: repasa que ambas placas estén flasheadas con la versión
-> nueva (el paquete de 8 bytes), la MAC (paso 1), el Long Range (paso 2) y que las
-> masas estén unidas. Casi siempre es una de esas cuatro.
+> nueva (el paquete de 8 bytes), la MAC y que las masas estén unidas. Casi
+> siempre es una de esas tres.
 
 > Si el coche **sí** obedece pero la emisora no muestra cobertura ni ping, entonces lo
 > que falla es solo el camino de vuelta: mira que la emisora tenga registrado su

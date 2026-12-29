@@ -125,7 +125,7 @@ Un adelanto de lo que encontrarás:
 |---------|--------------|
 | [Qué es el receptor](docs/01-QUE-ES-EL-RECEPTOR.md) | Su papel dentro del sistema y por qué es el lado "tonto". |
 | [Arquitectura](docs/02-ARQUITECTURA.md) | El viaje del paquete a las ruedas y el canal de vuelta, visto desde el C3. |
-| [Recepción ESP-NOW](docs/03-RECEPCION-ESP-NOW.md) | Recibir, unicast, Long Range, el callback mínimo, la MAC y la telemetría de vuelta. |
+| [Recepción ESP-NOW](docs/03-RECEPCION-ESP-NOW.md) | Recibir, unicast, el callback mínimo, la MAC y la telemetría de vuelta. |
 | [PWM: servo y ESC](docs/04-PWM-SERVO-Y-ESC.md) | LEDC, pulsos de 50 Hz, mapeos y armado del variador. |
 | [Los LEDs](docs/05-LEDS.md) | led_strip por RMT, animaciones y por qué gana a FastLED aquí. |
 | [Fail-safe](docs/06-FAILSAFE.md) | Por qué, cómo, y por qué necesita el flujo fijo de la emisora. |

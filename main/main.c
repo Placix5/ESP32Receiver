@@ -392,7 +392,8 @@ static void init_wifi_espnow(void) {
     // Sin power save: recepción sin latencia de modem-sleep.
     esp_wifi_set_ps(WIFI_PS_NONE);
 
-    // LONG RANGE: DEBE coincidir EXACTAMENTE con el emisor o no se comunican.
+    // Activa el modo Long Range, pero ESP-NOW sigue emitiendo a 1 Mbps (medido): para usar las
+    // velocidades LR haría falta esp_now_set_peer_rate_config(). Igual en las dos placas.
     esp_wifi_set_protocol(WIFI_IF_STA, WIFI_PROTOCOL_LR);
 
     esp_now_init();

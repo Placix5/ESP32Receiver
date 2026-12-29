@@ -27,7 +27,7 @@ interese. Cada página tiene al pie una navegación para moverte.
 
 ### La conversación
 3. [**Recepción ESP-NOW**](03-RECEPCION-ESP-NOW.md) — recibir sin conexión, unicast
-   por MAC, Long Range, sin power save, el callback mínimo y la **telemetría de
+   por MAC, sin power save, el callback mínimo y la **telemetría de
    vuelta** (eco de tiempo + RSSI) que hace que el enlace sea bidireccional.
 
 ### Mover el coche

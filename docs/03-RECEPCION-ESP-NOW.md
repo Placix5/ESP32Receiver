@@ -64,20 +64,22 @@ flowchart LR
 > dirección de la emisora leyéndola del propio paquete que le llega. Lo vemos justo
 > abajo.
 
-## Long Range: los dos lados tienen que ir a juego
+## La velocidad de la radio
 
-El receptor activa el modo **Long Range**, una variante de la radio de Espressif
-que alcanza mucho más lejos a costa de ir más despacio (lo cual da igual, porque el
-paquete es minúsculo):
+El código activa el modo **Long Range** de Espressif:
 
 ```c
 esp_wifi_set_protocol(WIFI_IF_STA, WIFI_PROTOCOL_LR);
 ```
 
-> **Aviso de oro:** el Long Range **debe coincidir exactamente** con el de la
-> emisora. Si un lado lo tiene y el otro no, **no se comunican**, aunque el resto
-> del código esté perfecto. Es una de las causas más típicas de "no se hablan y no
-> sé por qué". Si tocas esto, tócalo en las dos placas.
+Pero ojo, que esto engaña: **los paquetes ESP-NOW siguen yendo a 1 Mbps**, la velocidad
+normal. Lo comprobé midiendo en las dos placas. Las velocidades de Long Range hay que
+pedirlas aparte, y en las pruebas fueron más lentas sin evitar ningún fallo, así que se
+queda como está. La tabla está en la
+[documentación de la emisora](https://github.com/Placix5/ESP32Transmitter/blob/master/docs/04-COMUNICACION-ESP-NOW.md).
+
+> Deja esta línea igual en las dos placas: así está probado. Lo que sí es imprescindible
+> es que las dos estén en el **mismo canal**.
 
 ## Sin power save: recibir sin pestañear
 
